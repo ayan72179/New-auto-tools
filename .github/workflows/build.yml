@@ -1,0 +1,697 @@
+name: Build Instagram Direct Bot APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.4'
+
+      - name: Generate Direct Android Bot Project
+        run: |
+          mkdir -p app/src/main/java/com/autobot/igassistant
+          mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/xml
+          mkdir -p app/src/main/res/drawable
+
+          # 1. gradle.properties
+          cat << 'EOF' > gradle.properties
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          EOF
+
+          # 2. settings.gradle
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "IGDirectBot"
+          include ':app'
+          EOF
+
+          # 3. root build.gradle
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.2.2' apply false
+          }
+          EOF
+
+          # 4. app/build.gradle
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.autobot.igassistant'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId "com.autobot.igassistant"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 3
+                  versionName "3.0"
+              }
+
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+
+          dependencies {
+              implementation 'androidx.appcompat:appcompat:1.6.1'
+              implementation 'com.google.android.material:material:1.11.0'
+          }
+          EOF
+
+          # 5. Strings & Themes
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">Instagram Bot</string>
+              <string name="service_desc">Automated Account Creation Assistant</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/themes.xml
+          <resources>
+              <style name="Theme.IGDirectBot" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+                  <item name="colorPrimary">#E1306C</item>
+                  <item name="colorSecondary">#833AB4</item>
+              </style>
+          </resources>
+          EOF
+
+          # 6. Instagram Style Official Vector Logo (ic_ig_logo.xml)
+          cat << 'EOF' > app/src/main/res/drawable/ic_ig_logo.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="96dp"
+              android:height="96dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="#E1306C"
+                  android:pathData="M12,2.163c3.204,0 3.584,0.012 4.85,0.07 3.252,0.148 4.771,1.691 4.919,4.919 0.058,1.265 0.069,1.645 0.069,4.849 0,3.205 -0.012,3.584 -0.069,4.849 -0.149,3.225 -1.664,4.771 -4.919,4.919 -1.266,0.058 -1.644,0.07 -4.85,0.07 -3.204,0 -3.584,-0.012 -4.849,-0.07 -3.26,-0.149 -4.771,-1.699 -4.919,-4.92 -0.058,-1.265 -0.07,-1.644 -0.07,-4.849 0,-3.204 0.013,-3.583 0.07,-4.849 0.149,-3.227 1.664,-4.771 4.919,-4.919 1.266,-0.057 1.645,-0.069 4.849,-0.069ZM12,0C8.741,0 8.333,0.014 7.053,0.072 2.695,0.272 0.273,2.69 0.073,7.052 0.014,8.333 0,8.741 0,12c0,3.259 0.014,3.668 0.072,4.948 0.2,4.358 2.618,6.78 6.98,6.98 C8.333,23.986 8.741,24 12,24c3.259,0 3.668,-0.014 4.948,-0.072 4.354,-0.2 6.782,-2.618 6.979,-6.98 0.059,-1.28 0.073,-1.689 0.073,-4.948 0,-3.259 -0.014,-3.667 -0.072,-4.947 -0.196,-4.354 -2.617,-6.78 -6.979,-6.98 C15.668,0.014 15.259,0 12,0ZM12,5.838a6.162,6.162 0,1,0 0,12.324 6.162,6.162 0,0,0 0,-12.324ZM12,16a4,4 0,1,1 0,-8 4,4 0,0,1 0,8ZM18.406,4.155a1.44,1.44 0,1,0 0,2.881 1.44,1.44 0,0,0 0,-2.881Z" />
+          </vector>
+          EOF
+
+          # 7. Accessibility Service XML
+          cat << 'EOF' > app/src/main/res/xml/accessibility_service_config.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
+              android:canRetrieveWindowContent="true"
+              android:canPerformGestures="true"
+              android:description="@string/service_desc"
+              android:notificationTimeout="80"
+              android:packageNames="com.instagram.android,com.instagram.lite" />
+          EOF
+
+          # 8. All-in-One UI (activity_main.xml)
+          cat << 'EOF' > app/src/main/res/layout/activity_main.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="#0F172A">
+
+              <!-- 1. پرمیشن اسکرین (جب تک اجازت نہ ملے گی یہی نظر آئے گا) -->
+              <LinearLayout
+                  android:id="@+id/layoutLock"
+                  android:layout_width="match_parent"
+                  android:layout_height="match_parent"
+                  android:orientation="vertical"
+                  android:gravity="center"
+                  android:padding="28dp">
+
+                  <ImageView
+                      android:layout_width="80dp"
+                      android:layout_height="80dp"
+                      android:src="@drawable/ic_ig_logo"
+                      android:layout_marginBottom="16dp" />
+
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="اجازت (Permission) لازمی ہے"
+                      android:textColor="#F59E0B"
+                      android:textSize="20sp"
+                      android:textStyle="bold"
+                      android:layout_marginBottom="8dp" />
+
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="آٹو رجسٹریشن چلانے کے لیے Accessibility اور Display Over Apps الاؤ کریں:"
+                      android:textColor="#94A3B8"
+                      android:textSize="13sp"
+                      android:gravity="center"
+                      android:layout_marginBottom="24dp" />
+
+                  <Button
+                      android:id="@+id/btnUnlockPermissions"
+                      android:layout_width="match_parent"
+                      android:layout_height="55dp"
+                      android:text="1. اجازت الاؤ کریں (Grant Permission)"
+                      android:backgroundTint="#F59E0B"
+                      android:textColor="#FFFFFF"
+                      android:textStyle="bold" />
+              </LinearLayout>
+
+              <!-- 2. اصل رجسٹریشن فارم (ڈائریکٹ ایپ کے اندر) -->
+              <ScrollView
+                  android:id="@+id/layoutMain"
+                  android:layout_width="match_parent"
+                  android:layout_height="match_parent"
+                  android:visibility="gone">
+
+                  <LinearLayout
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:orientation="vertical"
+                      android:padding="24dp">
+
+                      <LinearLayout
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:orientation="horizontal"
+                          android:gravity="center_vertical"
+                          android:layout_marginBottom="20dp">
+
+                          <ImageView
+                              android:layout_width="48dp"
+                              android:layout_height="48dp"
+                              android:src="@drawable/ic_ig_logo"
+                              android:layout_marginEnd="12dp" />
+
+                          <LinearLayout
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:orientation="vertical">
+
+                              <TextView
+                                  android:layout_width="wrap_content"
+                                  android:layout_height="wrap_content"
+                                  android:text="Instagram AutoBot"
+                                  android:textColor="#FFFFFF"
+                                  android:textSize="18sp"
+                                  android:textStyle="bold" />
+
+                              <TextView
+                                  android:layout_width="wrap_content"
+                                  android:layout_height="wrap_content"
+                                  android:text="Direct In-App Registration"
+                                  android:textColor="#10B981"
+                                  android:textSize="11sp" />
+                          </LinearLayout>
+                      </LinearLayout>
+
+                      <TextView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="Full Name:"
+                          android:textColor="#CBD5E1"
+                          android:textSize="12sp"
+                          android:layout_marginBottom="4dp" />
+
+                      <EditText
+                          android:id="@+id/editFirstName"
+                          android:layout_width="match_parent"
+                          android:layout_height="48dp"
+                          android:background="#1E293B"
+                          android:textColor="#FFFFFF"
+                          android:padding="12dp"
+                          android:text="abduzhalalmirzaev"
+                          android:layout_marginBottom="12dp" />
+
+                      <TextView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="Login / Desired Username:"
+                          android:textColor="#CBD5E1"
+                          android:textSize="12sp"
+                          android:layout_marginBottom="4dp" />
+
+                      <EditText
+                          android:id="@+id/editUsername"
+                          android:layout_width="match_parent"
+                          android:layout_height="48dp"
+                          android:background="#1E293B"
+                          android:textColor="#FFFFFF"
+                          android:padding="12dp"
+                          android:text="abduchalalmirgaev9"
+                          android:layout_marginBottom="12dp" />
+
+                      <TextView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="Password:"
+                          android:textColor="#CBD5E1"
+                          android:textSize="12sp"
+                          android:layout_marginBottom="4dp" />
+
+                      <EditText
+                          android:id="@+id/editPassword"
+                          android:layout_width="match_parent"
+                          android:layout_height="48dp"
+                          android:background="#1E293B"
+                          android:textColor="#FFFFFF"
+                          android:padding="12dp"
+                          android:text="EU6UTrOQdK"
+                          android:layout_marginBottom="12dp" />
+
+                      <TextView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="Email Address:"
+                          android:textColor="#CBD5E1"
+                          android:textSize="12sp"
+                          android:layout_marginBottom="4dp" />
+
+                      <EditText
+                          android:id="@+id/editEmail"
+                          android:layout_width="match_parent"
+                          android:layout_height="48dp"
+                          android:background="#1E293B"
+                          android:textColor="#FFFFFF"
+                          android:padding="12dp"
+                          android:text="revihireir@outlook.com"
+                          android:layout_marginBottom="20dp" />
+
+                      <Button
+                          android:id="@+id/btnStartRegistration"
+                          android:layout_width="match_parent"
+                          android:layout_height="55dp"
+                          android:text="🚀 START REGISTRATION"
+                          android:backgroundTint="#E1306C"
+                          android:textColor="#FFFFFF"
+                          android:textSize="15sp"
+                          android:textStyle="bold"
+                          android:layout_marginBottom="16dp" />
+
+                      <TextView
+                          android:id="@+id/txtStatus"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:text="ڈیٹا درج کر کے Start دبائیں، انسٹاگرام خود اوپن ہو جائے گا"
+                          android:textColor="#94A3B8"
+                          android:textSize="12sp"
+                          android:gravity="center" />
+                  </LinearLayout>
+              </ScrollView>
+
+          </FrameLayout>
+          EOF
+
+          # 9. AndroidManifest.xml (<queries> شامل کر دی تاکہ انسٹاگرام 100٪ اوپن ہو)
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+              package="com.autobot.igassistant">
+
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+              <!-- اینڈرائیڈ سیکیورٹی بائی پاس: انسٹاگرام کو ڈھونڈنے کی اجازت -->
+              <queries>
+                  <package android:name="com.instagram.android" />
+                  <package android:name="com.instagram.lite" />
+                  <intent>
+                      <action android:name="android.intent.action.VIEW" />
+                      <data android:scheme="instagram" />
+                  </intent>
+              </queries>
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@drawable/ic_ig_logo"
+                  android:label="@string/app_name"
+                  android:theme="@style/Theme.IGDirectBot">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".IgBotAccessibilityService"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_service_config" />
+                  </service>
+
+              </application>
+          </manifest>
+          EOF
+
+          # 10. MainActivity.java
+          cat << 'EOF' > app/src/main/java/com/autobot/igassistant/MainActivity.java
+          package com.autobot.igassistant;
+
+          import android.content.Context;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.provider.Settings;
+          import android.text.TextUtils;
+          import android.view.View;
+          import android.widget.Button;
+          import android.widget.EditText;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+          import android.widget.Toast;
+          import androidx.appcompat.app.AppCompatActivity;
+
+          public class MainActivity extends AppCompatActivity {
+
+              private LinearLayout layoutLock;
+              private ScrollView layoutMain;
+              private EditText editFirstName, editUsername, editPassword, editEmail;
+              private Button btnUnlockPermissions, btnStartRegistration;
+              private TextView txtStatus;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  setContentView(R.layout.activity_main);
+
+                  layoutLock = findViewById(R.id.layoutLock);
+                  layoutMain = findViewById(R.id.layoutMain);
+
+                  editFirstName = findViewById(R.id.editFirstName);
+                  editUsername = findViewById(R.id.editUsername);
+                  editPassword = findViewById(R.id.editPassword);
+                  editEmail = findViewById(R.id.editEmail);
+
+                  btnUnlockPermissions = findViewById(R.id.btnUnlockPermissions);
+                  btnStartRegistration = findViewById(R.id.btnStartRegistration);
+                  txtStatus = findViewById(R.id.txtStatus);
+
+                  btnUnlockPermissions.setOnClickListener(v -> requestRequiredPermissions());
+
+                  btnStartRegistration.setOnClickListener(v -> {
+                      String fn = editFirstName.getText().toString().trim();
+                      String un = editUsername.getText().toString().trim();
+                      String pw = editPassword.getText().toString().trim();
+                      String em = editEmail.getText().toString().trim();
+
+                      if (fn.isEmpty() || un.isEmpty() || pw.isEmpty() || em.isEmpty()) {
+                          Toast.makeText(this, "تمام فیلڈز درج کریں!", Toast.LENGTH_SHORT).show();
+                          return;
+                      }
+
+                      // ڈیٹا بوٹ میں لوڈ کریں
+                      IgBotAccessibilityService.TARGET_NAME = fn;
+                      IgBotAccessibilityService.TARGET_USER = un;
+                      IgBotAccessibilityService.TARGET_PASS = pw;
+                      IgBotAccessibilityService.TARGET_EMAIL = em;
+                      IgBotAccessibilityService.IS_ACTIVE = true;
+
+                      txtStatus.setText("🚀 انسٹاگرام اوپن ہو رہا ہے...");
+                      Toast.makeText(this, "انسٹاگرام اوپن ہو رہا ہے...", Toast.LENGTH_SHORT).show();
+
+                      // انسٹاگرام اوپن کرنا
+                      IgBotAccessibilityService.launchInstagram(this);
+
+                      // ایپ کو بیک گراؤنڈ میں بھیجنا
+                      moveTaskToBack(true);
+                  });
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  checkAndToggleScreens();
+              }
+
+              private void checkAndToggleScreens() {
+                  boolean overlayOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this);
+                  boolean accessOk = isAccessibilityServiceEnabled(this, IgBotAccessibilityService.class);
+
+                  if (overlayOk && accessOk) {
+                      layoutLock.setVisibility(View.GONE);
+                      layoutMain.setVisibility(View.VISIBLE);
+                  } else {
+                      layoutLock.setVisibility(View.VISIBLE);
+                      layoutMain.setVisibility(View.GONE);
+                  }
+              }
+
+              private void requestRequiredPermissions() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                      Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
+                      startActivity(intent);
+                      return;
+                  }
+
+                  if (!isAccessibilityServiceEnabled(this, IgBotAccessibilityService.class)) {
+                      Intent intent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+                      startActivity(intent);
+                  }
+              }
+
+              public static boolean isAccessibilityServiceEnabled(Context context, Class<?> service) {
+                  String prefString = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+                  if (prefString != null) {
+                      TextUtils.SimpleStringSplitter colonSplitter = new TextUtils.SimpleStringSplitter(':');
+                      colonSplitter.setString(prefString);
+                      while (colonSplitter.hasNext()) {
+                          String componentName = colonSplitter.next();
+                          if (componentName.equalsIgnoreCase(context.getPackageName() + "/" + service.getName())) {
+                              return true;
+                          }
+                      }
+                  }
+                  return false;
+              }
+          }
+          EOF
+
+          # 11. IgBotAccessibilityService.java (Force Launcher + Direct Controller)
+          cat << 'EOF' > app/src/main/java/com/autobot/igassistant/IgBotAccessibilityService.java
+          package com.autobot.igassistant;
+
+          import android.accessibilityservice.AccessibilityService;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.view.accessibility.AccessibilityEvent;
+          import android.view.accessibility.AccessibilityNodeInfo;
+          import android.widget.Toast;
+
+          import java.util.List;
+
+          public class IgBotAccessibilityService extends AccessibilityService {
+
+              public static String TARGET_NAME = "";
+              public static String TARGET_USER = "";
+              public static String TARGET_PASS = "";
+              public static String TARGET_EMAIL = "";
+              public static boolean IS_ACTIVE = false;
+
+              private static boolean isInstagramLaunched = false;
+              private boolean isOtpPaused = false;
+
+              // فورس لانچر (Force Launcher) جو ہر حال میں انسٹاگرام کھولے گا
+              public static void launchInstagram(Context context) {
+                  isInstagramLaunched = true;
+                  Intent intent = context.getPackageManager().getLaunchIntentForPackage("com.instagram.android");
+                  if (intent == null) {
+                      intent = context.getPackageManager().getLaunchIntentForPackage("com.instagram.lite");
+                  }
+                  if (intent == null) {
+                      // ڈیپ لنک فال بیک
+                      intent = new Intent(Intent.ACTION_VIEW, Uri.parse("instagram://"));
+                  }
+                  if (intent != null) {
+                      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                      context.startActivity(intent);
+                  } else {
+                      Toast.makeText(context, "موبائل میں انسٹاگرام ایپ نہیں ملی!", Toast.LENGTH_LONG).show();
+                  }
+              }
+
+              @Override
+              public void onAccessibilityEvent(AccessibilityEvent event) {
+                  if (!IS_ACTIVE || !isInstagramLaunched) return;
+
+                  AccessibilityNodeInfo root = getRootInActiveWindow();
+                  if (root == null) return;
+
+                  try {
+                      // 1. کریئٹ اکاؤنٹ یا سائن اپ کلک کرنا
+                      clickByText(root, "Create new account");
+                      clickByText(root, "Sign up with email");
+
+                      // 2. ای میل خودکار لکھنا
+                      List<AccessibilityNodeInfo> editTexts = root.findAccessibilityNodeInfosByViewId("com.instagram.android:id/email_field");
+                      if (editTexts.isEmpty()) {
+                          findAndFillFirstEmptyEditText(root, TARGET_EMAIL);
+                      } else {
+                          fillText(editTexts.get(0), TARGET_EMAIL);
+                          clickByText(root, "Next");
+                      }
+
+                      // 3. کوڈ ویریفکیشن: یہاں روبوٹ رکے گا تاکہ آپ ای میل کوڈ ٹائپ کریں
+                      if (findText(root, "Confirmation code") || findText(root, "Enter the confirmation code")) {
+                          if (!isOtpPaused) {
+                              isOtpPaused = true;
+                              new Handler(Looper.getMainLooper()).post(() -> 
+                                  Toast.makeText(this, "🔴 ای میل پر آیا ہوا کوڈ خود درج کریں اور Next دبائیں!", Toast.LENGTH_LONG).show()
+                              );
+                          }
+                          return;
+                      }
+
+                      // 4. نام اور پاس ورڈ اسکرین
+                      if (findText(root, "Name and password") || findText(root, "Full name")) {
+                          isOtpPaused = false;
+                          fillNameAndPassword(root, TARGET_NAME, TARGET_PASS);
+                          clickByText(root, "Continue without syncing contacts");
+                          clickByText(root, "Next");
+                      }
+
+                      // 5. تاریخ پیدائش (Birthday)
+                      if (findText(root, "Add your birthday") || findText(root, "Birthday")) {
+                          clickByText(root, "Next");
+                      }
+
+                      // 6. یوزر نیم تبدیل کرنا (Change username)
+                      if (findText(root, "Change username")) {
+                          clickByText(root, "Change username");
+                      }
+                      if (findText(root, "Choose username") || findText(root, "Username")) {
+                          List<AccessibilityNodeInfo> userFields = root.findAccessibilityNodeInfosByViewId("com.instagram.android:id/username");
+                          if (!userFields.isEmpty()) {
+                              fillText(userFields.get(0), TARGET_USER);
+                              clickByText(root, "Next");
+                          }
+                      }
+
+                      // 7. اسکیپ دبانا
+                      clickByText(root, "Skip");
+                      clickByText(root, "Not now");
+
+                      // 8. رجسٹریشن کامیابی سے مکمل!
+                      if (findText(root, "Welcome to Instagram") || findText(root, "Add profile photo")) {
+                          clickByText(root, "Skip");
+                          new Handler(Looper.getMainLooper()).post(() -> 
+                              Toast.makeText(this, "🟢 مبارک ہو! اکاؤنٹ کامیابی سے رجسٹر ہو گیا!", Toast.LENGTH_LONG).show()
+                          );
+                          IS_ACTIVE = false;
+                          isInstagramLaunched = false;
+                      }
+
+                  } catch (Exception ignored) {}
+              }
+
+              private void clickByText(AccessibilityNodeInfo root, String text) {
+                  List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByText(text);
+                  for (AccessibilityNodeInfo node : nodes) {
+                      if (node.isClickable()) {
+                          node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                          return;
+                      } else if (node.getParent() != null && node.getParent().isClickable()) {
+                          node.getParent().performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                          return;
+                      }
+                  }
+              }
+
+              private boolean findText(AccessibilityNodeInfo root, String text) {
+                  List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByText(text);
+                  return nodes != null && !nodes.isEmpty();
+              }
+
+              private void fillText(AccessibilityNodeInfo node, String value) {
+                  Bundle arguments = new Bundle();
+                  arguments.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value);
+                  node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments);
+              }
+
+              private boolean findAndFillFirstEmptyEditText(AccessibilityNodeInfo node, String val) {
+                  if (node == null) return false;
+                  if ("android.widget.EditText".contentEquals(node.getClassName())) {
+                      fillText(node, val);
+                      return true;
+                  }
+                  for (int i = 0; i < node.getChildCount(); i++) {
+                      if (findAndFillFirstEmptyEditText(node.getChild(i), val)) return true;
+                  }
+                  return false;
+              }
+
+              private void fillNameAndPassword(AccessibilityNodeInfo root, String name, String pass) {
+                  List<AccessibilityNodeInfo> editTexts = root.findAccessibilityNodeInfosByViewId("android.widget.EditText");
+                  if (editTexts.size() >= 2) {
+                      fillText(editTexts.get(0), name);
+                      fillText(editTexts.get(1), pass);
+                  }
+              }
+
+              @Override
+              public void onInterrupt() {}
+          }
+          EOF
+
+      # گریڈل سے APK بلڈ کرنا
+      - name: Build Direct APK with Gradle
+        run: gradle assembleDebug --stacktrace
+
+      # بنی ہوئی APK ڈاؤن لوڈ کے لیے رکھنا
+      - name: Upload APK to Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: IG-DirectBot-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
